@@ -38,6 +38,8 @@ yarn-error.log*
 *.xls
 *.xlsx
 *.csv
+# kecuali template kosong yang memang bagian aplikasi
+!data/templates/**
 !public/**/*.csv
 !data/templates/template_*.xlsx
 
