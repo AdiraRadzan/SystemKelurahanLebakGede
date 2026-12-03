@@ -2,24 +2,21 @@
 
 import React, { useState, useMemo } from 'react';
 import { useKelurahanStore } from '@/lib/store';
-import { aggregateProfilEkbang, generateProfilEkbangCsv } from '@/lib/ekbang-calc';
-import { triggerOfficialProfilExcelDownload } from '@/lib/download-profil-excel';
+import { aggregateProfilEkbang } from '@/lib/ekbang-calc';
+import {
+  triggerOfficialProfilExcelDownload,
+  triggerOfficialProfilPrint,
+} from '@/lib/download-profil-excel';
 import { Button } from '@/components/ui/button';
-import { toast } from '@/lib/toast';
 import {
   Download,
+  Printer,
   Building,
   Trees,
   Store,
-  Layers,
   CheckCircle2,
-  AlertTriangle,
   FileSpreadsheet,
-  Users,
-  Compass,
-  ArrowRight,
   ShieldAlert,
-  Droplets,
 } from 'lucide-react';
 import { RW_OPTIONS } from '@/config/modules';
 
@@ -42,32 +39,12 @@ export function ProfilEkbangLurahView() {
     return aggregateProfilEkbang(activeList);
   }, [activeList]);
 
-  // Export to CSV/Excel matching sheet PROFIL
-  const handleExport = () => {
-    const label =
-      selectedFilter === 'ALL'
-        ? 'Kelurahan Lebakgede (Total 16 RW)'
-        : `Wilayah ${selectedFilter} Kelurahan Lebakgede`;
+  const handleDownloadExcel = () => {
+    void triggerOfficialProfilExcelDownload(selectedFilter, getProfilKesosList(), allRwList);
+  };
 
-    const csvContent = generateProfilEkbangCsv(agg, label);
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    const dateStr = new Date().toISOString().slice(0, 10);
-    link.setAttribute(
-      'download',
-      `Profil-Ekbang-Lebakgede-${selectedFilter === 'ALL' ? 'Total-Kelurahan' : selectedFilter}-${dateStr}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    toast.success(
-      'Unduh Profil Berhasil',
-      `File Profil Ekbang (${label}) format Excel/CSV berhasil disimpan.`
-    );
+  const handlePrintProfil = () => {
+    void triggerOfficialProfilPrint(selectedFilter, getProfilKesosList(), allRwList);
   };
 
   return (
@@ -87,26 +64,27 @@ export function ProfilEkbangLurahView() {
             </h1>
             <p className="text-blue-100 text-sm mt-1 max-w-2xl">
               Angka-angka di bawah ini dihitung otomatis dari data yang diinput oleh Seksi Ekbang pada 16 RW.
-              Bapak Lurah dapat meninjau rekapitulasi menyeluruh dan mengunduh berkas laporan profil resmi.
+              Bapak Lurah dapat meninjau rekapitulasi menyeluruh serta mengunduh atau mencetak seluruh isi Sheet PROFIL resmi.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <Button
-              onClick={() => triggerOfficialProfilExcelDownload(selectedFilter, getProfilKesosList(), allRwList)}
+              onClick={handleDownloadExcel}
               className="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold shadow-md flex items-center gap-2 px-5 py-2.5 h-auto text-sm border border-emerald-400"
-              title="Unduh file Excel resmi dengan Sheet PROFIL 509 baris dan cover MODEL E standar pemerintah"
+              title="Unduh file Excel resmi berisi Cover MODEL E dan Sheet PROFIL lengkap Bagian I–IV (509 baris)"
             >
               <Download className="w-4 h-4" />
-              <span>Unduh Excel Resmi (Standar Pemerintah)</span>
+              <span>Unduh Excel Profil Lengkap</span>
             </Button>
             <Button
-              onClick={handleExport}
+              onClick={handlePrintProfil}
               variant="outline"
-              className="border-white/30 text-white hover:bg-white/10 hover:text-white px-4 py-2.5 h-auto text-sm"
-              title="Unduh ringkasan format CSV"
+              className="border-white/40 bg-white/10 text-white hover:bg-white/20 hover:text-white px-4 py-2.5 h-auto text-sm font-semibold flex items-center gap-2"
+              title="Cetak dokumen resmi atau simpan sebagai PDF berisi seluruh Bagian I–IV Sheet PROFIL"
             >
-              CSV Ringkas
+              <Printer className="w-4 h-4" />
+              <span>Cetak Dokumen Profil (PDF)</span>
             </Button>
           </div>
         </div>
@@ -245,14 +223,24 @@ export function ProfilEkbangLurahView() {
             </p>
           </div>
 
-          <Button
-            onClick={handleExport}
-            variant="outline"
-            className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 flex items-center gap-1.5 text-xs font-semibold"
-          >
-            <Download className="w-4 h-4" />
-            <span>Unduh Berkas Excel</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              onClick={handlePrintProfil}
+              variant="outline"
+              className="border-[#1E3A8A] text-[#1E3A8A] hover:bg-blue-50 flex items-center gap-1.5 text-xs font-semibold"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Cetak Dokumen Profil</span>
+            </Button>
+            <Button
+              onClick={handleDownloadExcel}
+              variant="outline"
+              className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 flex items-center gap-1.5 text-xs font-semibold"
+            >
+              <Download className="w-4 h-4" />
+              <span>Unduh Excel Profil</span>
+            </Button>
+          </div>
         </div>
 
         <div className="divide-y divide-slate-200">

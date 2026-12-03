@@ -4,8 +4,8 @@ import React, { useState, useMemo } from 'react';
 import { TableColumn } from '@/types/module';
 import { StatusBadge } from '@/components/ui/badge';
 import { formatRupiah, formatIndonesianDate } from '@/lib/utils';
-import { Search, Download, Eye, Edit3, Trash2, ChevronLeft, ChevronRight, ArrowUpDown, Filter, Inbox, Plus } from 'lucide-react';
-import { toast } from '@/lib/toast';
+import { Search, Printer, Eye, Edit3, Trash2, ChevronLeft, ChevronRight, ArrowUpDown, Inbox, Plus } from 'lucide-react';
+import { printOfficialTableDocument } from '@/lib/print-official-docs';
 
 interface DataTableProps {
   columns: TableColumn[];
@@ -15,6 +15,7 @@ interface DataTableProps {
   onDelete: (item: any) => void;
   onAddNew?: () => void;
   exportFileName?: string;
+  reportTitle?: string;
 }
 
 export function DataTable({
@@ -25,6 +26,7 @@ export function DataTable({
   onDelete,
   onAddNew,
   exportFileName = 'data-kelurahan-lebakgede',
+  reportTitle,
 }: DataTableProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -110,39 +112,13 @@ export function DataTable({
     }
   };
 
-  // Export to CSV (Excel compatible)
-  const handleExportCSV = () => {
-    if (sortedData.length === 0) {
-      toast.warning('Tidak ada data untuk diunduh');
-      return;
-    }
-
-    const headers = columns.map((col) => `"${col.label.replace(/"/g, '""')}"`);
-    const rows = sortedData.map((item) =>
-      columns.map((col) => {
-        let val = item[col.key];
-        if (val === undefined || val === null) val = '';
-        if (col.type === 'currency' && typeof val === 'number') {
-          val = formatRupiah(val);
-        } else if (col.type === 'date' && val) {
-          val = formatIndonesianDate(val);
-        }
-        return `"${String(val).replace(/"/g, '""')}"`;
-      }).join(',')
-    );
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `${exportFileName}-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    toast.success('Unduh Excel Berhasil', 'File laporan CSV berhasil disimpan.');
+  // Cetak Dokumen Resmi / Simpan PDF (menggantikan ekspor CSV)
+  const handlePrintDocument = () => {
+    printOfficialTableDocument({
+      title: reportTitle || exportFileName,
+      columns,
+      data: sortedData,
+    });
   };
 
   // Render cell content based on column type
@@ -212,11 +188,12 @@ export function DataTable({
           )}
 
           <button
-            onClick={handleExportCSV}
+            onClick={handlePrintDocument}
             className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs sm:text-sm font-semibold text-[#1E3A8A] transition-colors min-h-[38px] shadow-2xs"
+            title="Cetak dokumen resmi ber-Kop Surat atau simpan sebagai PDF"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Unduh Excel</span>
+            <Printer className="w-3.5 h-3.5" />
+            <span>Cetak Dokumen</span>
           </button>
         </div>
       </div>

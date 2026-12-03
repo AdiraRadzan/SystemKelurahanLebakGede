@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { COOKIE_NAME, verifySession } from '@/lib/auth';
 import { generateOfficialProfilExcel } from '@/lib/excel-profil-generator';
+import { buildCompleteProfilReport, PengurusSheetRow } from '@/lib/profil-report-builder';
 import { MOCK_PROFIL_KESOS_RW } from '@/data/mock-kesos-profil';
 import { MOCK_PROFIL_EKBANG_RW } from '@/data/mock-ekbang-profil';
-import { aggregateProfilKesos } from '@/lib/kesos-calc';
-import { aggregateProfilEkbang } from '@/lib/ekbang-calc';
+import { PENDUDUK_API_CONFIGURED, listPenduduk, listTable } from '@/lib/sheets';
+import type { PendudukRecord } from '@/types/penduduk';
 
 async function ensureLurah(): Promise<NextResponse | null> {
   const cookieStore = await cookies();
@@ -14,9 +15,28 @@ async function ensureLurah(): Promise<NextResponse | null> {
     return NextResponse.json({ error: 'Sesi berakhir, silakan login kembali' }, { status: 401 });
   }
   if (session.role !== 'lurah') {
-    return NextResponse.json({ error: 'Export hanya dapat dilakukan oleh Lurah' }, { status: 403 });
+    return NextResponse.json({ error: 'Laporan Profil Kelurahan hanya dapat diekspor oleh Lurah' }, { status: 403 });
   }
   return null;
+}
+
+async function fetchSheetsSources(): Promise<{
+  pendudukList: PendudukRecord[];
+  pengurusList: PengurusSheetRow[];
+}> {
+  if (!PENDUDUK_API_CONFIGURED) {
+    return { pendudukList: [], pengurusList: [] };
+  }
+
+  const [pendudukRes, pengurusRes] = await Promise.allSettled([
+    listPenduduk(),
+    listTable<PengurusSheetRow>('pengurus'),
+  ]);
+
+  return {
+    pendudukList: pendudukRes.status === 'fulfilled' ? pendudukRes.value : [],
+    pengurusList: pengurusRes.status === 'fulfilled' ? pengurusRes.value : [],
+  };
 }
 
 export async function GET(request: NextRequest) {
@@ -25,27 +45,35 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const rw = searchParams.get('rw') || 'ALL';
+    const format = searchParams.get('format') || 'xlsx';
 
     const kesosData = MOCK_PROFIL_KESOS_RW;
     const ekbangData = MOCK_PROFIL_EKBANG_RW;
+    const { pendudukList, pengurusList } = await fetchSheetsSources();
 
-    const aggKesos = aggregateProfilKesos(kesosData);
-    const aggEkbang = aggregateProfilEkbang(ekbangData);
+    const report = buildCompleteProfilReport({
+      rw,
+      kesosData,
+      ekbangData,
+      pendudukList,
+      pengurusList,
+    });
+
+    if (format === 'json') {
+      return NextResponse.json({ ok: true, report });
+    }
 
     const buffer = await generateOfficialProfilExcel({
       rw,
       kesosData,
       ekbangData,
-      aggKesos,
-      aggEkbang,
-      bulan: 'November',
-      tahun: 2026,
+      prebuiltReport: report,
     });
 
     const filename =
       rw === 'ALL'
-        ? `Profil-Kelurahan-Lebakgede-Standar-Resmi-16RW.xlsx`
-        : `Profil-Kelurahan-Lebakgede-${rw.replace(/\s+/g, '-')}-Standar-Resmi.xlsx`;
+        ? `Profil-Kelurahan-Lebakgede-Lengkap-16RW.xlsx`
+        : `Profil-Kelurahan-Lebakgede-${rw.replace(/\s+/g, '-')}-Lengkap.xlsx`;
 
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
@@ -55,12 +83,10 @@ export async function GET(request: NextRequest) {
         'Content-Disposition': `attachment; filename="${filename}"`,
       },
     });
-  } catch (error: any) {
-    console.error('Export Excel Error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Gagal membuat file export Excel profil' },
-      { status: 500 }
-    );
+  } catch (error: unknown) {
+    console.error('Export Profil Error:', error);
+    const msg = error instanceof Error ? error.message : 'Gagal membuat file laporan profil';
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
 
@@ -69,28 +95,38 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
   try {
     const body = await request.json();
-    const { rw = 'ALL', kesosList, ekbangList } = body;
+    const { rw = 'ALL', kesosList, ekbangList, format = 'xlsx' } = body;
 
-    const kesosData = Array.isArray(kesosList) && kesosList.length > 0 ? kesosList : MOCK_PROFIL_KESOS_RW;
-    const ekbangData = Array.isArray(ekbangList) && ekbangList.length > 0 ? ekbangList : MOCK_PROFIL_EKBANG_RW;
+    const kesosData =
+      Array.isArray(kesosList) && kesosList.length > 0 ? kesosList : MOCK_PROFIL_KESOS_RW;
+    const ekbangData =
+      Array.isArray(ekbangList) && ekbangList.length > 0 ? ekbangList : MOCK_PROFIL_EKBANG_RW;
 
-    const aggKesos = aggregateProfilKesos(kesosData);
-    const aggEkbang = aggregateProfilEkbang(ekbangData);
+    const { pendudukList, pengurusList } = await fetchSheetsSources();
+
+    const report = buildCompleteProfilReport({
+      rw,
+      kesosData,
+      ekbangData,
+      pendudukList,
+      pengurusList,
+    });
+
+    if (format === 'json') {
+      return NextResponse.json({ ok: true, report });
+    }
 
     const buffer = await generateOfficialProfilExcel({
       rw,
       kesosData,
       ekbangData,
-      aggKesos,
-      aggEkbang,
-      bulan: 'November',
-      tahun: 2026,
+      prebuiltReport: report,
     });
 
     const filename =
       rw === 'ALL'
-        ? `Profil-Kelurahan-Lebakgede-Standar-Resmi-16RW.xlsx`
-        : `Profil-Kelurahan-Lebakgede-${rw.replace(/\s+/g, '-')}-Standar-Resmi.xlsx`;
+        ? `Profil-Kelurahan-Lebakgede-Lengkap-16RW.xlsx`
+        : `Profil-Kelurahan-Lebakgede-${rw.replace(/\s+/g, '-')}-Lengkap.xlsx`;
 
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
@@ -100,11 +136,9 @@ export async function POST(request: NextRequest) {
         'Content-Disposition': `attachment; filename="${filename}"`,
       },
     });
-  } catch (error: any) {
-    console.error('Export Excel Error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Gagal membuat file export Excel profil' },
-      { status: 500 }
-    );
+  } catch (error: unknown) {
+    console.error('Export Profil Error:', error);
+    const msg = error instanceof Error ? error.message : 'Gagal membuat file laporan profil';
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

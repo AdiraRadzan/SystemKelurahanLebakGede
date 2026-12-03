@@ -160,6 +160,7 @@ export function ModuleView({ config, role }: ModuleViewProps) {
           onDelete={handleDeletePrompt}
           onAddNew={handleAddNew}
           exportFileName={config.slug}
+          reportTitle={config.name}
         />
       ) : (
         <MonthCalendar

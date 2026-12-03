@@ -4,18 +4,20 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useKelurahanStore } from '@/lib/store';
 import { aggregateProfilKesos } from '@/lib/kesos-calc';
-import { triggerOfficialProfilExcelDownload } from '@/lib/download-profil-excel';
-import { Button } from '@/components/ui/button';
-import { toast } from '@/lib/toast';
 import {
-  Download,
+  triggerOfficialProfilExcelDownload,
+  triggerOfficialProfilPrint,
+} from '@/lib/download-profil-excel';
+import { Button } from '@/components/ui/button';
+import { RW_OPTIONS } from '@/config/modules';
+import {
+  Printer,
   Home,
   ChevronRight,
   Building,
   Users,
   Hammer,
   Heart,
-  BarChart3,
   FileSpreadsheet,
 } from 'lucide-react';
 import {
@@ -25,24 +27,13 @@ import {
   XAxis,
   YAxis,
   Tooltip,
-  PieChart,
-  Pie,
-  Cell,
-  LineChart,
-  Line,
 } from 'recharts';
 
 export default function LurahLaporanPage() {
   const { data, getProfilKesosList, getProfilEkbangList } = useKelurahanStore();
   const aggKesos = aggregateProfilKesos(getProfilKesosList());
   const [activeTab, setActiveTab] = useState<'sekel' | 'pem' | 'ekbang' | 'kesos'>('sekel');
-
-  const handleDownload = (format: 'PDF' | 'Excel') => {
-    toast.success(
-      `Unduh Laporan Berhasil`,
-      `Laporan ringkas format ${format} berhasil diproses dan diunduh ke komputer Anda.`
-    );
-  };
+  const [selectedRwScope, setSelectedRwScope] = useState<string>('ALL');
 
   // 1. Data Sekretariat
   const suratMasukCount = (data['sekel_surat-masuk'] || []).length;
@@ -106,34 +97,62 @@ export default function LurahLaporanPage() {
         <span className="font-bold text-[#0F172A]">Laporan Ringkas</span>
       </nav>
 
-      {/* Header Halaman + Tombol Unduh Laporan (Hanya 1 grup tombol aksi) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#E2E8F0]">
+      {/* Header Halaman + Tombol Unduh & Cetak Laporan Profil Lengkap */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-[#E2E8F0]">
         <div>
           <h1 className="text-2xl font-extrabold text-[#0F172A] leading-tight">
             Laporan Ringkas 4 Bidang Kelurahan
           </h1>
           <p className="text-sm text-[#475569] mt-1">
-            Ringkasan data analitik dan grafik performa seluruh seksi dalam satu tampilan
+            Ringkasan data analitik seluruh seksi beserta ekspor Buku Profil Kelurahan resmi (Bagian I–IV)
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selectedRwScope}
+            onChange={(e) => setSelectedRwScope(e.target.value)}
+            aria-label="Pilih cakupan wilayah profil"
+            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white text-xs font-bold text-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
+          >
+            <option value="ALL">Seluruh Kelurahan (16 RW)</option>
+            {RW_OPTIONS.map((rw) => (
+              <option key={rw.value} value={rw.value}>
+                Khusus {rw.label}
+              </option>
+            ))}
+          </select>
+
           <Button
             variant="outline"
-            onClick={() => triggerOfficialProfilExcelDownload('ALL', getProfilKesosList(), getProfilEkbangList())}
+            onClick={() =>
+              void triggerOfficialProfilExcelDownload(
+                selectedRwScope,
+                getProfilKesosList(),
+                getProfilEkbangList()
+              )
+            }
             className="border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-bold"
-            title="Unduh Excel Resmi 16 RW (Sheet PROFIL 509 baris standar pemerintah)"
+            title="Unduh file Excel resmi berisi Cover MODEL E + Sheet PROFIL lengkap Bagian I–IV (509 baris)"
           >
             <FileSpreadsheet className="w-4 h-4 mr-1.5 text-emerald-600" />
             Unduh Excel Profil Resmi
           </Button>
+
           <Button
             variant="primary"
-            onClick={() => handleDownload('PDF')}
+            onClick={() =>
+              void triggerOfficialProfilPrint(
+                selectedRwScope,
+                getProfilKesosList(),
+                getProfilEkbangList()
+              )
+            }
             className="bg-[#1E3A8A] hover:bg-[#2563EB]"
+            title="Cetak dokumen resmi atau simpan sebagai PDF berisi seluruh Bagian I–IV Sheet PROFIL"
           >
-            <Download className="w-4 h-4 mr-1.5" />
-            Unduh PDF
+            <Printer className="w-4 h-4 mr-1.5" />
+            Cetak Dokumen Profil (PDF)
           </Button>
         </div>
       </div>

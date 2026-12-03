@@ -9,6 +9,7 @@ import { DeleteModal } from '@/components/data-table/delete-modal';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/lib/toast';
+import { printOfficialTableDocument } from '@/lib/print-official-docs';
 import { ModuleConfig, TableColumn, FormField } from '@/types/module';
 import {
   Home,
@@ -23,8 +24,11 @@ import {
   Pencil,
   Trash2,
   Users,
-  ChevronDown,
   Layers,
+  Printer,
+  ArrowRight,
+  ArrowLeft,
+  UserCheck,
 } from 'lucide-react';
 
 // ============================================================================
@@ -51,6 +55,8 @@ export interface TabelViewProps {
   groupLabel?: string;
   /** Urutan kelompok yang diinginkan (mis. RW_OPTIONS). */
   groupOptions?: { label: string; value: string }[];
+  /** Jika diisi, langsung tampilkan isi kelompok tertentu (halaman detail RW). */
+  activeGroup?: string;
 }
 
 function buildFields(config: ModuleConfig, hidden: string[]): FormField[] {
@@ -94,15 +100,15 @@ export function TabelView({
   groupBy,
   groupLabel = 'Kelompok',
   groupOptions,
+  activeGroup,
 }: TabelViewProps) {
   const [items, setItems] = useState<Record<string, unknown>[]>(initialItems);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(initialError);
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState('');
-  // Tingkat 1: kartu RW (default terbuka). Tingkat 2: kartu RT (default tertutup).
-  const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
-  const [openRts, setOpenRts] = useState<Record<string, boolean>>({});
+  // Di halaman detail RW: null = Pengurus RW + daftar kartu RT, string = masuk ke RT tertentu.
+  const [selectedRt, setSelectedRt] = useState<string | null>(null);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Record<string, unknown> | null>(null);
@@ -133,8 +139,12 @@ export function TabelView({
     fields.forEach((f) => {
       if (f.defaultValue !== undefined) seed[f.name] = String(f.defaultValue);
     });
-    // Saat sedang memfilter satu RW, anggota baru otomatis masuk RW itu.
-    if (groupBy && groupFilter) seed[groupBy] = groupFilter;
+    // Saat sedang di halaman RW atau memfilter satu RW, anggota baru otomatis masuk RW itu.
+    if (groupBy && activeGroup && activeGroup !== '(belum diisi)') {
+      seed[groupBy] = activeGroup;
+    } else if (groupBy && groupFilter) {
+      seed[groupBy] = groupFilter;
+    }
     setFormValues(seed);
     setEditingItem(null);
     setFormError(null);
@@ -220,7 +230,11 @@ export function TabelView({
   // --- Pengelompokan (mis. per RW) -------------------------------------------
   const filtered = useMemo(() => {
     let rows = items;
-    if (groupBy && groupFilter) {
+    if (groupBy && activeGroup) {
+      rows = rows.filter(
+        (r) => (String(r[groupBy] ?? '').trim() || '(belum diisi)') === activeGroup
+      );
+    } else if (groupBy && groupFilter) {
       rows = rows.filter((r) => String(r[groupBy] ?? '').trim() === groupFilter);
     }
     const q = search.trim().toLowerCase();
@@ -230,7 +244,7 @@ export function TabelView({
       );
     }
     return rows;
-  }, [items, groupBy, groupFilter, search]);
+  }, [items, groupBy, activeGroup, groupFilter, search]);
 
   const groups = useMemo<[string, Record<string, unknown>[]][]>(() => {
     if (!groupBy) return [];
@@ -384,18 +398,41 @@ export function TabelView({
           <span>Beranda</span>
         </Link>
         <ChevronRight className="w-3.5 h-3.5" />
-        <span className="font-semibold text-[#0F172A]">{config.name}</span>
+        {activeGroup && groupBy ? (
+          <>
+            <Link href={`/${role}/${config.slug}`} className="hover:text-[#1E3A8A]">
+              {config.name}
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5" />
+            <span className="font-semibold text-[#0F172A]">
+              {formatGroupLabel(activeGroup, groupLabel)}
+            </span>
+          </>
+        ) : (
+          <span className="font-semibold text-[#0F172A]">{config.name}</span>
+        )}
       </nav>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#E2E8F0]">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] flex items-center gap-2">
             <Database className="w-6 h-6 text-[#1E3A8A]" />
-            {config.name}
+            {activeGroup && groupBy
+              ? `${config.name} — ${formatGroupLabel(activeGroup, groupLabel)}`
+              : config.name}
           </h1>
           <p className="mt-1 text-sm text-[#64748B]">{config.description}</p>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
+          {activeGroup && groupBy && (
+            <Link
+              href={`/${role}/${config.slug}`}
+              className="inline-flex items-center justify-center px-3 py-2 rounded-lg border border-[#CBD5E1] bg-white text-sm font-medium text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 mr-1.5" />
+              <span>Daftar {groupLabel}</span>
+            </Link>
+          )}
           <Button variant="outline" onClick={reload} disabled={isLoading} className="justify-center bg-white">
             <RefreshCw className={`w-4 h-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Muat Ulang</span>
@@ -422,6 +459,73 @@ export function TabelView({
         </div>
       ) : groupBy ? (
         <>
+          {/* Ringkasan Indikator (gaya Beranda) */}
+          {(() => {
+            const totalRwMembers = filtered.filter(isRwLevel).length;
+            const totalRtCount = groups.reduce((acc, [, gRows]) => {
+              const rts = new Set(
+                gRows.filter((r) => !isRwLevel(r)).map((r) => rtNumberOf(r) || '(RT belum diisi)')
+              );
+              return acc + rts.size;
+            }, 0);
+            const totalRtMembers = filtered.length - totalRwMembers;
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-xs">
+                  <span className="text-xs font-semibold text-[#64748B] uppercase tracking-wider block">
+                    Total Pengurus
+                  </span>
+                  <div className="flex items-baseline justify-between mt-2">
+                    <span className="text-3xl font-extrabold text-[#0F172A]">{filtered.length}</span>
+                    <span className="text-xs font-semibold text-[#1E3A8A] bg-[#EFF6FF] px-2 py-0.5 rounded-full">
+                      Orang
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] mt-2">Seluruh pengurus RW & RT</p>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-xs">
+                  <span className="text-xs font-semibold text-[#64748B] uppercase tracking-wider block">
+                    Wilayah {groupLabel}
+                  </span>
+                  <div className="flex items-baseline justify-between mt-2">
+                    <span className="text-3xl font-extrabold text-[#0F172A]">{groups.length}</span>
+                    <span className="text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
+                      {totalRtCount} RT
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] mt-2">Kelompok wilayah aktif</p>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-xs">
+                  <span className="text-xs font-semibold text-[#64748B] uppercase tracking-wider block">
+                    Pengurus {groupLabel}
+                  </span>
+                  <div className="flex items-baseline justify-between mt-2">
+                    <span className="text-3xl font-extrabold text-[#0F172A]">{totalRwMembers}</span>
+                    <span className="text-xs font-semibold text-[#475569] bg-[#F1F5F9] px-2 py-0.5 rounded-full">
+                      Tingkat {groupLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] mt-2">Ketua, Sekretaris, Bendahara</p>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl border border-[#E2E8F0] shadow-xs">
+                  <span className="text-xs font-semibold text-[#64748B] uppercase tracking-wider block">
+                    Pengurus RT
+                  </span>
+                  <div className="flex items-baseline justify-between mt-2">
+                    <span className="text-3xl font-extrabold text-[#0F172A]">{totalRtMembers}</span>
+                    <span className="text-xs font-semibold text-[#1E3A8A] bg-[#EFF6FF] px-2 py-0.5 rounded-full">
+                      {totalRtCount} RT
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] mt-2">Tersebar di seluruh RT</p>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Pencarian + filter kelompok */}
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
@@ -433,16 +537,33 @@ export function TabelView({
                 className="w-full min-h-[44px] pl-9 pr-3 rounded-lg border border-[#CBD5E1] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
               />
             </div>
-            <select
-              value={groupFilter}
-              onChange={(e) => setGroupFilter(e.target.value)}
-              className="sm:w-56 min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
+            {!activeGroup && (
+              <select
+                value={groupFilter}
+                onChange={(e) => setGroupFilter(e.target.value)}
+                className="sm:w-56 min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]"
+              >
+                <option value="">Semua {groupLabel}</option>
+                {groupChoices.map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
+            )}
+            <Button
+              variant="outline"
+              onClick={() =>
+                printOfficialTableDocument({
+                  title: config.name,
+                  columns: config.columns as TableColumn[],
+                  data: filtered,
+                })
+              }
+              className="justify-center bg-white min-h-[44px]"
+              title="Cetak dokumen resmi ber-Kop Surat atau simpan sebagai PDF"
             >
-              <option value="">Semua {groupLabel}</option>
-              {groupChoices.map((g) => (
-                <option key={g} value={g}>{g}</option>
-              ))}
-            </select>
+              <Printer className="w-4 h-4 mr-1.5" />
+              <span>Cetak Dokumen</span>
+            </Button>
           </div>
 
           {groups.length === 0 ? (
@@ -453,172 +574,244 @@ export function TabelView({
                 <Plus className="w-4 h-4 mr-1.5" /> Tambah Data
               </Button>
             </div>
-          ) : (
-            <div className="space-y-5">
-              {groups.map(([groupName, groupRows]) => {
-                const rwRows = groupRows.filter(isRwLevel);
-                const rtMap = new Map<string, Record<string, unknown>[]>();
-                groupRows.filter((r) => !isRwLevel(r)).forEach((r) => {
-                  const key = rtNumberOf(r) || '(RT belum diisi)';
-                  const list = rtMap.get(key);
-                  if (list) list.push(r);
-                  else rtMap.set(key, [r]);
-                });
-                const rtEntries = Array.from(rtMap.entries()).sort((a, b) =>
-                  a[0].localeCompare(b[0], 'id', { numeric: true })
-                );
+          ) : !activeGroup ? (
+            // ── HALAMAN UTAMA (/pemerintahan/pengurus): Hanya daftar kartu RW ──
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-base font-bold text-[#0F172A]">
+                  Daftar {groupLabel}
+                </h2>
+                <span className="text-xs text-[#64748B]">
+                  Klik {groupLabel} untuk membuka halaman pengurus &amp; input data RT
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {groups.map(([groupName, groupRows]) => {
+                  const rwRows = groupRows.filter(isRwLevel);
+                  const rtSet = new Set(
+                    groupRows
+                      .filter((r) => !isRwLevel(r))
+                      .map((r) => rtNumberOf(r) || '(RT belum diisi)')
+                  );
+                  const label = formatGroupLabel(groupName, groupLabel);
+                  const ketuaRw = rwRows.find((r) =>
+                    String(r.Jabatan ?? '').toLowerCase().includes('ketua')
+                  );
 
-                const rwOpen = !closedGroups[groupName];
-                const label = formatGroupLabel(groupName, groupLabel);
-
-                return (
-                  <section
-                    key={groupName}
-                    className="bg-white border-2 border-[#CBD5E1] rounded-xl overflow-hidden"
-                  >
-                    {/* ── Tingkat 1: RW ─────────────────────────────── */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setClosedGroups((prev) => ({ ...prev, [groupName]: rwOpen }))
-                      }
-                      aria-expanded={rwOpen}
-                      className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 bg-[#F8FAFC] hover:bg-[#F1F5F9] text-left transition-colors"
+                  return (
+                    <Link
+                      key={groupName}
+                      href={`/${role}/${config.slug}/${encodeURIComponent(groupName)}`}
+                      className="group bg-white p-5 rounded-xl border border-[#E2E8F0] hover:border-[#1E3A8A] hover:shadow-md transition-all text-left flex flex-col justify-between min-h-[152px]"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-10 h-10 rounded-lg bg-[#1E3A8A] text-white flex items-center justify-center flex-shrink-0">
-                          <Users className="w-5 h-5" />
-                        </span>
-                        <div className="min-w-0">
-                          <h2 className="text-base font-bold text-[#0F172A] leading-tight truncate">
-                            {label}
-                          </h2>
-                          <p className="text-xs text-[#64748B]">
-                            {rwRows.length} pengurus RW · {rtEntries.length} RT · {groupRows.length} orang
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-3">
+                          <span className="w-11 h-11 rounded-lg bg-[#EFF6FF] text-[#1E3A8A] group-hover:bg-[#1E3A8A] group-hover:text-white flex items-center justify-center transition-colors">
+                            <Users className="w-6 h-6" />
+                          </span>
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F1F5F9] text-[#0F172A]">
+                            {groupRows.length} orang
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold text-[#0F172A] group-hover:text-[#1E3A8A] transition-colors">
+                          {label}
+                        </h3>
+                        <p className="text-xs text-[#475569] mt-1">
+                          {rwRows.length} pengurus RW · {rtSet.size} RT
+                        </p>
+                        {ketuaRw && (
+                          <p className="text-xs text-[#64748B] mt-1 truncate">
+                            Ketua RW: {String(ketuaRw.Nama ?? '—')}
                           </p>
-                        </div>
+                        )}
                       </div>
-                      <ChevronDown
-                        className={`w-5 h-5 text-[#64748B] flex-shrink-0 transition-transform duration-200 ${
-                          rwOpen ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
-
-                    {rwOpen && (
-                      <div className="p-4 sm:p-5 space-y-5">
-                        {/* A. Pengurus tingkat RW */}
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <h3 className="text-sm font-bold text-[#0F172A]">
-                              Pengurus {label}
-                            </h3>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => openAddInGroup(groupName)}
-                              className="justify-center"
-                            >
-                              <Plus className="w-3.5 h-3.5 mr-1" />
-                              Anggota RW
-                            </Button>
-                          </div>
-                          {rwRows.length ? (
-                            renderMemberTable(rwRows)
-                          ) : (
-                            <p className="text-xs text-[#64748B] py-3 text-center border border-dashed border-[#E2E8F0] rounded-lg">
-                              Belum ada pengurus tingkat RW.
-                            </p>
-                          )}
-                        </div>
-
-                        {/* B. Tingkat 2: RT di dalam RW */}
-                        <div>
-                          <div className="flex items-center gap-2 mb-2">
-                            <Layers className="w-4 h-4 text-[#1E3A8A]" />
-                            <h3 className="text-sm font-bold text-[#0F172A]">
-                              Rukun Tetangga di {label}
-                            </h3>
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#E2E8F0] text-[#475569]">
-                              {rtEntries.length}
-                            </span>
-                          </div>
-
-                          {rtEntries.length === 0 ? (
-                            <p className="text-xs text-[#64748B] py-3 text-center border border-dashed border-[#E2E8F0] rounded-lg">
-                              Belum ada data RT pada {label}.
-                            </p>
-                          ) : (
-                            <div className="space-y-2">
-                              {rtEntries.map(([rtName, rtRows]) => {
-                                const rtKey = `${groupName}|${rtName}`;
-                                const rtOpen = Boolean(openRts[rtKey]);
-                                return (
-                                  <div
-                                    key={rtKey}
-                                    className="border border-[#E2E8F0] rounded-lg overflow-hidden bg-[#FCFDFE]"
-                                  >
-                                    {/* Header RT — klik untuk buka isinya */}
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setOpenRts((prev) => ({ ...prev, [rtKey]: !rtOpen }))
-                                      }
-                                      aria-expanded={rtOpen}
-                                      className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[#F1F5F9] text-left transition-colors"
-                                    >
-                                      <span className="flex items-center gap-2 min-w-0">
-                                        <span className="w-7 h-7 rounded-md bg-[#EFF6FF] text-[#1E3A8A] flex items-center justify-center flex-shrink-0 text-[11px] font-bold">
-                                          {rtName.replace(/[^0-9]/g, '').slice(-2) || 'RT'}
-                                        </span>
-                                        <span className="text-sm font-semibold text-[#0F172A] truncate">
-                                          {rtName}
-                                        </span>
-                                        <span className="text-xs text-[#64748B]">
-                                          {rtRows.length} orang
-                                        </span>
-                                      </span>
-                                      <span className="flex items-center gap-1.5 flex-shrink-0">
-                                        <span className="text-[11px] font-semibold text-[#1E3A8A] hidden sm:inline">
-                                          {rtOpen ? 'Tutup' : 'Lihat isi'}
-                                        </span>
-                                        <ChevronDown
-                                          className={`w-4 h-4 text-[#64748B] transition-transform duration-200 ${
-                                            rtOpen ? 'rotate-180' : ''
-                                          }`}
-                                        />
-                                      </span>
-                                    </button>
-
-                                    {rtOpen && (
-                                      <div className="border-t border-[#E2E8F0] bg-white">
-                                        <div className="flex justify-end px-3 pt-2">
-                                          <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => openAddInRt(groupName, rtName)}
-                                            className="justify-center"
-                                          >
-                                            <Plus className="w-3.5 h-3.5 mr-1" />
-                                            Anggota {rtName}
-                                          </Button>
-                                        </div>
-                                        {renderMemberTable(rtRows)}
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
+                      <div className="pt-3 mt-3 border-t border-[#F1F5F9] flex items-center justify-between text-xs font-semibold text-[#1E3A8A]">
+                        <span>Masuk ke {label}</span>
+                        <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
                       </div>
-                    )}
-                  </section>
-                );
-              })}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          )}
+          ) : (() => {
+            const [groupName, groupRows] = groups[0];
+            const rwRows = groupRows.filter(isRwLevel);
+            const rtMap = new Map<string, Record<string, unknown>[]>();
+            groupRows
+              .filter((r) => !isRwLevel(r))
+              .forEach((r) => {
+                const key = rtNumberOf(r) || '(RT belum diisi)';
+                const list = rtMap.get(key);
+                if (list) list.push(r);
+                else rtMap.set(key, [r]);
+              });
+            const rtEntries = Array.from(rtMap.entries()).sort((a, b) =>
+              a[0].localeCompare(b[0], 'id', { numeric: true })
+            );
+            const label = formatGroupLabel(groupName, groupLabel);
+
+            // Jika sedang memilih salah satu RT di halaman RW ini:
+            if (selectedRt && rtMap.has(selectedRt)) {
+              const rtRows = rtMap.get(selectedRt) ?? [];
+              return (
+                <div className="space-y-5">
+                  <div className="bg-white p-5 rounded-2xl border border-[#E2E8F0] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSelectedRt(null)}
+                        className="bg-white flex-shrink-0"
+                      >
+                        <ArrowLeft className="w-4 h-4 mr-1" />
+                        Kembali ke {label}
+                      </Button>
+                      <div className="min-w-0">
+                        <h2 className="text-lg font-bold text-[#0F172A] leading-tight truncate">
+                          {selectedRt} — {label}
+                        </h2>
+                        <p className="text-xs text-[#64748B] mt-0.5">
+                          {rtRows.length} orang pengurus terdaftar
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => openAddInRt(groupName, selectedRt)}
+                      className="justify-center bg-[#1E3A8A] hover:bg-[#2563EB]"
+                    >
+                      <Plus className="w-3.5 h-3.5 mr-1" />
+                      Anggota {selectedRt}
+                    </Button>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                    <div className="px-4 sm:px-5 py-3.5 bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                      <h3 className="text-sm sm:text-base font-bold text-[#0F172A]">
+                        Daftar Pengurus {selectedRt}
+                      </h3>
+                    </div>
+                    {rtRows.length ? (
+                      <div className="px-4 sm:px-5 py-2">{renderMemberTable(rtRows)}</div>
+                    ) : (
+                      <p className="text-xs text-[#64748B] py-8 text-center">
+                        Belum ada pengurus di {selectedRt}.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
+            // Halaman Detail RW (/pemerintahan/pengurus/[rw]): Pengurus RW + Kartu RT
+            return (
+              <div className="space-y-6">
+                {/* Bagian A: Pengurus Tingkat RW */}
+                <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                  <div className="px-4 sm:px-5 py-3.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <UserCheck className="w-4 h-4 text-[#1E3A8A]" />
+                      <h3 className="text-sm sm:text-base font-bold text-[#0F172A]">
+                        Pengurus {label}
+                      </h3>
+                      <span className="text-xs font-semibold text-[#64748B]">
+                        ({rwRows.length} orang)
+                      </span>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openAddInGroup(groupName)}
+                      className="bg-white"
+                    >
+                      <Plus className="w-3.5 h-3.5 mr-1" />
+                      Anggota RW
+                    </Button>
+                  </div>
+                  {rwRows.length ? (
+                    <div className="px-4 sm:px-5 py-2">{renderMemberTable(rwRows)}</div>
+                  ) : (
+                    <p className="text-xs text-[#64748B] py-8 text-center">
+                      Belum ada pengurus tingkat RW.
+                    </p>
+                  )}
+                </div>
+
+                {/* Bagian B: Daftar Kartu RT di dalam RW */}
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-base font-bold text-[#0F172A] flex items-center gap-2">
+                      <Layers className="w-4 h-4 text-[#1E3A8A]" />
+                      <span>Rukun Tetangga di {label}</span>
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#E2E8F0] text-[#475569]">
+                        {rtEntries.length} RT
+                      </span>
+                    </h3>
+                    <span className="text-xs text-[#64748B]">
+                      Klik kartu RT untuk melihat atau input anggota RT
+                    </span>
+                  </div>
+
+                  {rtEntries.length === 0 ? (
+                    <div className="bg-white border border-dashed border-[#CBD5E1] rounded-xl py-10 text-center">
+                      <p className="text-sm text-[#64748B]">Belum ada data RT pada {label}.</p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openAddInGroup(groupName)}
+                        className="mt-3 mx-auto bg-white"
+                      >
+                        <Plus className="w-3.5 h-3.5 mr-1" />
+                        Tambah Pengurus RT
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {rtEntries.map(([rtName, rtRows]) => {
+                        const rtNum = rtName.replace(/[^0-9]/g, '').slice(-2) || 'RT';
+                        const ketuaRt = rtRows.find((r) =>
+                          String(r.Jabatan ?? '').toLowerCase().includes('ketua')
+                        );
+                        return (
+                          <button
+                            key={`${groupName}|${rtName}`}
+                            type="button"
+                            onClick={() => setSelectedRt(rtName)}
+                            className="group bg-white p-5 rounded-xl border border-[#E2E8F0] hover:border-[#1E3A8A] hover:shadow-md transition-all text-left flex flex-col justify-between min-h-[140px]"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-2 mb-3">
+                                <span className="w-10 h-10 rounded-lg bg-[#EFF6FF] text-[#1E3A8A] group-hover:bg-[#1E3A8A] group-hover:text-white flex items-center justify-center text-sm font-bold transition-colors">
+                                  {rtNum}
+                                </span>
+                                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F1F5F9] text-[#0F172A]">
+                                  {rtRows.length} orang
+                                </span>
+                              </div>
+                              <h4 className="text-base font-bold text-[#0F172A] group-hover:text-[#1E3A8A] transition-colors">
+                                {rtName}
+                              </h4>
+                              <p className="text-xs text-[#64748B] mt-1 truncate">
+                                {ketuaRt
+                                  ? `Ketua: ${String(ketuaRt.Nama ?? '—')}`
+                                  : `${rtRows.length} pengurus terdaftar`}
+                              </p>
+                            </div>
+                            <div className="pt-3 mt-3 border-t border-[#F1F5F9] flex items-center justify-between text-xs font-semibold text-[#1E3A8A]">
+                              <span>Kelola {rtName}</span>
+                              <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </>
       ) : (
         <DataTable
@@ -629,6 +822,7 @@ export function TabelView({
           onDelete={setDeletingItem}
           onAddNew={openAdd}
           exportFileName={config.slug}
+          reportTitle={config.name}
         />
       )}
 

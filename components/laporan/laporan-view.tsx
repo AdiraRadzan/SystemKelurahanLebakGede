@@ -5,6 +5,12 @@ import Link from 'next/link';
 import { laporanApi } from '@/lib/penduduk-api';
 import { Button } from '@/components/ui/button';
 import { RW_OPTIONS } from '@/config/modules';
+import { printOfficialTableDocument } from '@/lib/print-official-docs';
+import {
+  triggerOfficialProfilExcelDownload,
+  triggerOfficialProfilPrint,
+} from '@/lib/download-profil-excel';
+import { useKelurahanStore } from '@/lib/store';
 import {
   Home,
   ChevronRight,
@@ -13,6 +19,7 @@ import {
   Loader2,
   AlertTriangle,
   BarChart3,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 // ============================================================================
@@ -60,6 +67,7 @@ export function LaporanView({
   initialRw,
   initialError,
 }: LaporanViewProps) {
+  const { getProfilKesosList, getProfilEkbangList } = useKelurahanStore();
   const [jenis, setJenis] = useState(initialJenis);
   const [rw, setRw] = useState(initialRw);
   const [data, setData] = useState<LaporanData | null>(initialData);
@@ -100,6 +108,28 @@ export function LaporanView({
   const totalLk = data?.baris.reduce((a, b) => a + b.lk, 0) ?? 0;
   const totalPr = data?.baris.reduce((a, b) => a + b.pr, 0) ?? 0;
 
+  const handlePrintLaporan = () => {
+    if (!data) {
+      window.print();
+      return;
+    }
+    const wilayahText = data.rw === 'SEMUA' || !rw ? 'Seluruh Kelurahan Lebakgede' : data.rw;
+    printOfficialTableDocument({
+      title: `Penduduk — ${judul}`,
+      subtitle: `Wilayah: ${wilayahText} • Total Terdata: ${data.jumlahPenduduk} Jiwa`,
+      columns: [
+        { key: 'label', label: judul },
+        { key: 'lk', label: 'Laki-Laki (Lk)' },
+        { key: 'pr', label: 'Perempuan (Pr)' },
+        { key: 'jumlah', label: 'Jumlah (Lk + Pr)' },
+      ],
+      data: [
+        ...data.baris,
+        { label: 'JUMLAH KESELURUHAN', lk: totalLk, pr: totalPr, jumlah: data.total },
+      ],
+    });
+  };
+
   return (
     <div className="space-y-6">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#64748B]">
@@ -121,14 +151,48 @@ export function LaporanView({
             Rekapitulasi format Pemerintah Kota Bandung — bersumber dari Google Sheets
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => muat(jenis, rw)} disabled={isLoading} className="justify-center bg-white">
             <RefreshCw className={`w-4 h-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
             Muat Ulang
           </Button>
-          <Button variant="primary" onClick={() => window.print()} className="justify-center bg-[#1E3A8A] hover:bg-[#2563EB]">
+          {role === 'lurah' && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void triggerOfficialProfilExcelDownload(
+                    rw || 'ALL',
+                    getProfilKesosList(),
+                    getProfilEkbangList()
+                  )
+                }
+                className="justify-center border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-bold"
+                title="Unduh Excel Buku Profil Lengkap (MODEL E + Sheet PROFIL Bagian I–IV)"
+              >
+                <FileSpreadsheet className="w-4 h-4 mr-1.5 text-emerald-600" />
+                Excel Profil Lengkap
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void triggerOfficialProfilPrint(
+                    rw || 'ALL',
+                    getProfilKesosList(),
+                    getProfilEkbangList()
+                  )
+                }
+                className="justify-center border-[#1E3A8A] text-[#1E3A8A] hover:bg-blue-50 font-semibold"
+                title="Cetak Dokumen Buku Profil Lengkap (MODEL E + Sheet PROFIL Bagian I–IV)"
+              >
+                <Printer className="w-4 h-4 mr-1.5" />
+                Cetak Buku Profil
+              </Button>
+            </>
+          )}
+          <Button variant="primary" onClick={handlePrintLaporan} className="justify-center bg-[#1E3A8A] hover:bg-[#2563EB]">
             <Printer className="w-4 h-4 mr-1.5" />
-            Cetak
+            Cetak Laporan Ini
           </Button>
         </div>
       </div>

@@ -40,8 +40,8 @@ export function WelcomeTour({ userName, roleTitle }: WelcomeTourProps) {
       icon: Layers,
     },
     {
-      title: 'Kelola Data, Unduh Excel, & Tambah Data',
-      description: 'Setiap modul memiliki tabel dengan pencarian cepat, filter status, fitur unduh file Excel (CSV), serta tombol biru "Tambah Data" di kanan atas.',
+      title: 'Kelola Data, Cetak Dokumen, & Tambah Data',
+      description: 'Setiap modul memiliki tabel dengan pencarian cepat, filter status, fitur Cetak Dokumen Resmi / PDF, serta tombol biru "Tambah Data" di kanan atas.',
       icon: Sparkles,
     },
     {

@@ -39,6 +39,7 @@ yarn-error.log*
 *.xlsx
 *.csv
 !public/**/*.csv
+!data/templates/template_*.xlsx
 
 # vercel
 .vercel

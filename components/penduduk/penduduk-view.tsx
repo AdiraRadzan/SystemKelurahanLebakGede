@@ -395,6 +395,7 @@ export function PendudukView({
             onDelete={handleDeletePrompt}
             onAddNew={handleAddNew}
             exportFileName="data-penduduk-kelurahan-lebakgede"
+            reportTitle="Data Penduduk Kelurahan Lebakgede"
           />
 
           {/* Petunjuk impor massal (fitur lanjutan) */}
