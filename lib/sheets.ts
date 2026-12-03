@@ -44,7 +44,7 @@ let cachedToken: string | null = null;
 
 function apiConfiguredError(): never {
   throw new Error(
-    'Backend data penduduk belum dikonfigurasi. Isi PENDUDUK_API_URL dan PENDUDUK_PIN di .env.local.'
+    'Backend data penduduk belum dikonfigurasi. Isi PENDUDUK_API_URL dan PENDUDUK_PIN di Environment Variables Vercel (versi online) atau di .env.local (versi lokal).'
   );
 }
 

@@ -57,7 +57,7 @@ export default async function DataPendudukPage({ params }: DataPendudukPageProps
 
   if (!PENDUDUK_API_CONFIGURED) {
     error =
-      'Basis data Google Sheets belum tersambung. Isi PENDUDUK_API_URL dan PENDUDUK_PIN di .env.local, lalu jalankan ulang server.';
+      'Basis data Google Sheets belum tersambung. Isi PENDUDUK_API_URL dan PENDUDUK_PIN di Environment Variables Vercel (versi online) atau di .env.local (versi lokal), lalu muat ulang.';
   } else {
     try {
       const [r, s] = await Promise.all([listPenduduk(), statsPenduduk()]);

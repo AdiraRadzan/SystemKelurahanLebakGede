@@ -70,7 +70,7 @@ export default async function ModulePage({ params }: ModulePageProps) {
 
     if (!PENDUDUK_API_CONFIGURED) {
       error =
-        'Basis data Google Sheets belum tersambung. Isi PENDUDUK_API_URL dan PENDUDUK_PIN di .env.local.';
+        'Basis data Google Sheets belum tersambung. Isi PENDUDUK_API_URL dan PENDUDUK_PIN di Environment Variables Vercel (versi online) atau di .env.local (versi lokal).';
     } else {
       try {
         rows = await listTable(sheetsTable);
