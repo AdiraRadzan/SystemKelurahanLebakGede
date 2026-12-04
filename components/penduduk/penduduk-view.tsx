@@ -292,9 +292,8 @@ export function PendudukView({
           <AlertTriangle className="w-8 h-8 text-[#B91C1C] mx-auto mb-2" />
           <p className="text-sm font-semibold text-[#B91C1C]">{loadError}</p>
           <p className="mt-1 text-xs text-[#B91C1C]/80">
-            Pastikan <code className="font-mono">PENDUDUK_API_URL</code> dan{' '}
-            <code className="font-mono">PENDUDUK_PIN</code> sudah diisi di{' '}
-            <code className="font-mono">.env.local</code>, lalu jalankan ulang server.
+            Cek konfigurasi di <code className="font-mono">/api/penduduk/status</code> untuk melihat
+            variabel mana yang belum terbaca.
           </p>
           <Button variant="outline" onClick={load} className="mt-4 mx-auto bg-white">
             <RefreshCw className="w-4 h-4 mr-1.5" />
