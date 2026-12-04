@@ -24,6 +24,7 @@ import type {
   PengurusRecord,
 } from '@/types/penduduk';
 import { TABLE_NAMES, type TableName } from '@/lib/tables';
+import { resolveApiUrl, resolvePin } from '@/config/penduduk';
 
 // Validasi nama tabel terhadap daftar di lib/tables.ts (sumber tunggal).
 function assertTable(table: string): TableName {
@@ -38,8 +39,10 @@ export type { PendudukRecord, PendudukStats, PengurusRecord, ChartPoint } from '
 export type PendudukRow = PendudukRecord;
 export type PengurusRow = PengurusRecord;
 
-const API_URL = process.env.PENDUDUK_API_URL || '';
-const ADMIN_PIN = process.env.PENDUDUK_PIN || '';
+// URL punya nilai bawaan di config/penduduk.ts (bukan rahasia).
+// PIN tetap wajib dari environment variable.
+const API_URL = resolveApiUrl();
+const ADMIN_PIN = resolvePin();
 
 export const PENDUDUK_API_CONFIGURED = Boolean(API_URL && ADMIN_PIN);
 
@@ -52,7 +55,7 @@ let cachedToken: string | null = null;
 
 function apiConfiguredError(): never {
   throw new Error(
-    'Backend data penduduk belum dikonfigurasi. Isi PENDUDUK_API_URL dan PENDUDUK_PIN di Environment Variables Vercel (versi online) atau di .env.local (versi lokal).'
+    'PIN backend belum diset. Isi PENDUDUK_PIN di Environment Variables Vercel (versi online) atau di .env.local (versi lokal), lalu muat ulang.'
   );
 }
 

@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
         ok: false,
         error: 'not_configured',
         message:
-          'Backend data penduduk belum dikonfigurasi. Isi PENDUDUK_API_URL dan PENDUDUK_PIN di Environment Variables Vercel (versi online) atau di .env.local (versi lokal).',
+          'Backend data penduduk belum dikonfigurasi. Isi PENDUDUK_PIN di Environment Variables Vercel (versi online) atau di .env.local (versi lokal).',
       },
       { status: 503 }
     );
