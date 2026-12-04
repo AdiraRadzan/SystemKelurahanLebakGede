@@ -627,59 +627,294 @@ function pengurusBulkAdd_(token, items) {
 //   tableInfo    { table }                  -> { ok, sheet, headers, jumlah }
 
 const TABLE_DEFS = {
-  // MODEL B — Buku Data Pengurus RW/RT/Anggota Linmas
-  pengurus: {
-    sheet: 'Pengurus',
+  Baduta: {
+    sheet: 'Baduta',
     headers: [
-      'ID', 'Wilayah', 'Nama', 'JenisKelamin', 'TempatTglLahir', 'Status',
-      'Agama', 'Pendidikan', 'Pekerjaan', 'Alamat', 'Jabatan', 'MasaBakti', 'Foto',
+      'ID', 'nik', 'nama', 'tanggalLahir',
+      'rw', 'rt', 'posyandu', 'berat',
+      'tinggi', 'statusGizi',
     ],
   },
-
-  // MODEL C — Buku Daftar Proyek
-  proyek: {
-    sheet: 'Proyek',
+  Balita: {
+    sheet: 'Balita',
     headers: [
-      'ID', 'No', 'Tahun', 'Rt', 'NamaProyek', 'Lokasi', 'Ukuran', 'SifatProyek',
-      'SumberBiaya', 'JumlahBiaya', 'Keterangan',
+      'ID', 'nik', 'nama', 'tanggalLahir',
+      'rw', 'rt', 'posyandu', 'berat',
+      'tinggi', 'statusGizi',
     ],
   },
-
-  // MODEL D — Buku Kejadian (Ketentraman & Ketertiban)
-  kejadian: {
-    sheet: 'Kejadian',
+  Bmd: {
+    sheet: 'Bmd',
     headers: [
-      'ID', 'No', 'Hari', 'Tanggal', 'Jam', 'Jalan', 'Rt', 'JenisKejadian',
-      'AsalKejadian', 'KorbanJiwa', 'KorbanKekayaan', 'UpayaPenanggulangan',
+      'ID', 'kodeBarang', 'namaBarang', 'tahunPerolehan',
+      'kondisi', 'lokasi', 'nilai',
     ],
   },
-
-  // MODEL A.2 — Penduduk Sementara / Musiman
-  pendudukSementara: {
-    sheet: 'PendudukSementara',
+  CatatanSipil: {
+    sheet: 'CatatanSipil',
     headers: [
-      'ID', 'No', 'Nama', 'JenisKelamin', 'TempatTglLahir', 'Status', 'Agama',
-      'Pendidikan', 'Pekerjaan', 'KedudukanKeluarga', 'AlamatAsalDalamKota',
-      'AlamatAsalLuarKotaJabar', 'AlamatAsalLuarJabar', 'AlamatTujuan',
-      'TglMulaiTinggal', 'Dokumentasi', 'MaksudTujuan',
+      'ID', 'nik', 'nama', 'namaPelapor',
+      'rw', 'rt', 'jenisLayanan', 'tanggalLapor',
+      'status',
     ],
   },
-
-  // MODEL A.3 — Buku Perubahan Penduduk (LAMPID)
-  perubahanPenduduk: {
-    sheet: 'PerubahanPenduduk',
+  EkbangRencanaGiat: {
+    sheet: 'EkbangRencanaGiat',
     headers: [
-      'ID', 'No', 'Nama', 'JenisKelamin', 'TempatTglLahir', 'Status', 'Agama',
-      'Pendidikan', 'Pekerjaan', 'KedudukanKeluarga', 'Alamat', 'TanggalPerubahan',
-      'SebabPerubahan',
+      'ID', 'namaKegiatan', 'bidang', 'tanggal',
+      'lokasi', 'penanggungJawab', 'anggaran', 'status',
+      'submittedAt', 'approvedAt', 'rejectedAt',
     ],
   },
-
-  // Fasilitas Sarpras (Fasum/Fasos/RTH)
+  EkbangRencanaProgramKerja: {
+    sheet: 'EkbangRencanaProgramKerja',
+    headers: [
+      'ID', 'namaProgram', 'bidang', 'tanggalMulai',
+      'tanggalSelesai', 'lokasi', 'penanggungJawab', 'anggaran',
+      'status', 'submittedAt', 'approvedAt', 'rejectedAt',
+    ],
+  },
+  // Sarana & Prasarana
   fasilitas: {
     sheet: 'Fasilitas',
     headers: [
-      'ID', 'NamaFasilitas', 'Jenis', 'Lokasi', 'Kapasitas', 'Kondisi', 'Status',
+      'ID', 'NamaFasilitas', 'Jenis', 'Lokasi',
+      'Kapasitas', 'Kondisi', 'Status',
+    ],
+  },
+  IbuHamil: {
+    sheet: 'IbuHamil',
+    headers: [
+      'ID', 'nik', 'nama', 'rw',
+      'rt', 'usiaKehamilan', 'hpl', 'posyandu',
+      'risikoTinggi',
+    ],
+  },
+  // Buku Kejadian (MODEL D)
+  kejadian: {
+    sheet: 'Kejadian',
+    headers: [
+      'ID', 'No', 'Hari', 'Tanggal',
+      'Jam', 'Jalan', 'Rt', 'JenisKejadian',
+      'AsalKejadian', 'KorbanJiwa', 'KorbanKekayaan', 'UpayaPenanggulangan',
+    ],
+  },
+  Kepegawaian: {
+    sheet: 'Kepegawaian',
+    headers: [
+      'ID', 'nip', 'nama', 'pangkatGolongan',
+      'jabatan', 'statusKepegawaian', 'tanggalMasuk',
+    ],
+  },
+  Kependudukan: {
+    sheet: 'Kependudukan',
+    headers: [
+      'ID', 'nik', 'nama', 'rw',
+      'rt', 'jenisLayanan', 'tanggalPengajuan', 'status',
+    ],
+  },
+  Kerumahtanggaan: {
+    sheet: 'Kerumahtanggaan',
+    headers: [
+      'ID', 'kodeBarang', 'namaBarang', 'tahunPerolehan',
+      'kondisi', 'lokasi', 'nilai',
+    ],
+  },
+  KesosRencanaGiat: {
+    sheet: 'KesosRencanaGiat',
+    headers: [
+      'ID', 'namaKegiatan', 'bidang', 'tanggal',
+      'lokasi', 'penanggungJawab', 'anggaran', 'status',
+      'submittedAt', 'approvedAt', 'rejectedAt',
+    ],
+  },
+  KesosRencanaProgramKerja: {
+    sheet: 'KesosRencanaProgramKerja',
+    headers: [
+      'ID', 'namaProgram', 'bidang', 'tanggalMulai',
+      'tanggalSelesai', 'lokasi', 'penanggungJawab', 'anggaran',
+      'status', 'submittedAt', 'approvedAt', 'rejectedAt',
+    ],
+  },
+  Lansia: {
+    sheet: 'Lansia',
+    headers: [
+      'ID', 'nik', 'nama', 'umur',
+      'rw', 'rt', 'kondisiKesehatan', 'penerimaBansos',
+    ],
+  },
+  Musrenbang: {
+    sheet: 'Musrenbang',
+    headers: [
+      'ID', 'kodeUsulan', 'usulan', 'rw',
+      'anggaranUsulan', 'prioritas', 'status',
+    ],
+  },
+  Pemberdayaan: {
+    sheet: 'Pemberdayaan',
+    headers: [
+      'ID', 'namaProgram', 'sasaran', 'lokasi',
+      'komoditas', 'status',
+    ],
+  },
+  PembinaanLembaga: {
+    sheet: 'PembinaanLembaga',
+    headers: [
+      'ID', 'namaLembaga', 'jenisPembinaan', 'tanggalPelaksanaan',
+      'narasumber', 'peserta', 'status',
+    ],
+  },
+  PemerintahanRencanaGiat: {
+    sheet: 'PemerintahanRencanaGiat',
+    headers: [
+      'ID', 'namaKegiatan', 'bidang', 'tanggal',
+      'lokasi', 'penanggungJawab', 'anggaran', 'status',
+      'submittedAt', 'approvedAt', 'rejectedAt',
+    ],
+  },
+  PemerintahanRencanaProgramKerja: {
+    sheet: 'PemerintahanRencanaProgramKerja',
+    headers: [
+      'ID', 'namaProgram', 'bidang', 'tanggalMulai',
+      'tanggalSelesai', 'lokasi', 'penanggungJawab', 'anggaran',
+      'status', 'submittedAt', 'approvedAt', 'rejectedAt',
+    ],
+  },
+  // Penduduk Sementara/Musiman (MODEL A.2)
+  pendudukSementara: {
+    sheet: 'PendudukSementara',
+    headers: [
+      'ID', 'No', 'Nama', 'JenisKelamin',
+      'TempatTglLahir', 'Status', 'Agama', 'Pendidikan',
+      'Pekerjaan', 'KedudukanKeluarga', 'AlamatAsalDalamKota', 'AlamatAsalLuarKotaJabar',
+      'AlamatAsalLuarJabar', 'AlamatTujuan', 'TglMulaiTinggal', 'Dokumentasi',
+      'MaksudTujuan',
+    ],
+  },
+  // Pengurus RW/RT (MODEL B)
+  pengurus: {
+    sheet: 'Pengurus',
+    headers: [
+      'ID', 'Wilayah', 'Nama', 'JenisKelamin',
+      'TempatTglLahir', 'Status', 'Agama', 'Pendidikan',
+      'Pekerjaan', 'Alamat', 'Jabatan', 'MasaBakti',
+      'Foto',
+    ],
+  },
+  PengurusKarta: {
+    sheet: 'PengurusKarta',
+    headers: [
+      'ID', 'nama', 'jabatan', 'rw',
+      'kontak', 'periode', 'status',
+    ],
+  },
+  PengurusLpm: {
+    sheet: 'PengurusLpm',
+    headers: [
+      'ID', 'nama', 'jabatan', 'kontak',
+      'periode', 'status',
+    ],
+  },
+  PengurusPkk: {
+    sheet: 'PengurusPkk',
+    headers: [
+      'ID', 'rw', 'nama', 'jabatan',
+      'kontak', 'periode', 'status',
+    ],
+  },
+  PengurusPosyandu: {
+    sheet: 'PengurusPosyandu',
+    headers: [
+      'ID', 'namaPosyandu', 'rw', 'namaKader',
+      'jabatan', 'kontak', 'status',
+    ],
+  },
+  Pertanahan: {
+    sheet: 'Pertanahan',
+    headers: [
+      'ID', 'nomorRegistrasi', 'namaPemohon', 'luasTanah',
+      'rw', 'rt', 'peruntukan', 'tanggal',
+      'status',
+    ],
+  },
+  // Buku Perubahan Penduduk (MODEL A.3)
+  perubahanPenduduk: {
+    sheet: 'PerubahanPenduduk',
+    headers: [
+      'ID', 'No', 'Nama', 'JenisKelamin',
+      'TempatTglLahir', 'Status', 'Agama', 'Pendidikan',
+      'Pekerjaan', 'KedudukanKeluarga', 'Alamat', 'TanggalPerubahan',
+      'SebabPerubahan',
+    ],
+  },
+  PetugasKebersihan: {
+    sheet: 'PetugasKebersihan',
+    headers: [
+      'ID', 'namaPetugas', 'wilayahTugas', 'tugasUtama',
+      'kontak', 'status',
+    ],
+  },
+  PetugasMagot: {
+    sheet: 'PetugasMagot',
+    headers: [
+      'ID', 'namaPetugas', 'lokasiRumahMagot', 'kapasitasOlahan',
+      'kontak', 'status',
+    ],
+  },
+  PotensiKesos: {
+    sheet: 'PotensiKesos',
+    headers: [
+      'ID', 'namaPotensi', 'jenisPSKS', 'alamat',
+      'kontak', 'status',
+    ],
+  },
+  // Daftar Proyek (MODEL C)
+  proyek: {
+    sheet: 'Proyek',
+    headers: [
+      'ID', 'No', 'Tahun', 'Rt',
+      'NamaProyek', 'Lokasi', 'Ukuran', 'SifatProyek',
+      'SumberBiaya', 'JumlahBiaya', 'Keterangan',
+    ],
+  },
+  SekelRencanaGiat: {
+    sheet: 'SekelRencanaGiat',
+    headers: [
+      'ID', 'namaKegiatan', 'bidang', 'tanggal',
+      'lokasi', 'penanggungJawab', 'anggaran', 'status',
+      'submittedAt', 'approvedAt', 'rejectedAt',
+    ],
+  },
+  SekelRencanaProgramKerja: {
+    sheet: 'SekelRencanaProgramKerja',
+    headers: [
+      'ID', 'namaProgram', 'bidang', 'tanggalMulai',
+      'tanggalSelesai', 'lokasi', 'penanggungJawab', 'anggaran',
+      'status', 'submittedAt', 'approvedAt', 'rejectedAt',
+    ],
+  },
+  // Surat Keluar
+  SuratKeluar: {
+    sheet: 'SuratKeluar',
+    headers: [
+      'ID', 'nomorSurat', 'tanggalSurat', 'tujuanSurat',
+      'perihal', 'sifat', 'lampiran', 'status',
+    ],
+  },
+  // Surat Masuk (dengan disposisi)
+  SuratMasuk: {
+    sheet: 'SuratMasuk',
+    headers: [
+      'ID', 'nomorAgenda', 'nomorSurat', 'tanggalSurat',
+      'asalSurat', 'perihal', 'sifat', 'lampiran',
+      'statusDisposisi', 'disposisiKe', 'instruksiLurah', 'disposisiAt',
+    ],
+  },
+  Umkm: {
+    sheet: 'Umkm',
+    headers: [
+      'ID', 'namaUsaha', 'pemilik', 'jenisUsaha',
+      'alamat', 'omzetBulanan', 'statusNIB', 'status',
     ],
   },
 };

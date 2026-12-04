@@ -23,7 +23,15 @@ import type {
   PendudukStats,
   PengurusRecord,
 } from '@/types/penduduk';
+import { TABLE_NAMES, type TableName } from '@/lib/tables';
 
+// Validasi nama tabel terhadap daftar di lib/tables.ts (sumber tunggal).
+function assertTable(table: string): TableName {
+  if (!(TABLE_NAMES as readonly string[]).includes(table)) {
+    throw new Error(`Tabel tidak dikenal: ${table}`);
+  }
+  return table as TableName;
+}
 export type { PendudukRecord, PendudukStats, PengurusRecord, ChartPoint } from '@/types/penduduk';
 
 // Alias kompatibilitas: sisi server menyebut baris penduduk sebagai `PendudukRow`.
@@ -209,27 +217,9 @@ export async function bulkAddPengurus(items: PengurusRow[]): Promise<number> {
 }
 
 // ----------------------------------------------------------------------------
-// Tabel turunan generik (Pengurus MODEL B, Proyek, Kejadian, PendudukSementara,
-// PerubahanPenduduk, Fasilitas). Skema ada di TABLE_DEFS pada Code.gs.
+// Tabel turunan generik (semua modul: Pengurus, Proyek, Kejadian, Balita, dst.)
+// Skema ada di TABLE_DEFS pada Code.gs; daftar nama di lib/tables.ts.
 // ----------------------------------------------------------------------------
-
-export const TABLE_NAMES = [
-  'pengurus',
-  'proyek',
-  'kejadian',
-  'pendudukSementara',
-  'perubahanPenduduk',
-  'fasilitas',
-] as const;
-
-export type TableName = (typeof TABLE_NAMES)[number];
-
-function assertTable(table: string): TableName {
-  if (!(TABLE_NAMES as readonly string[]).includes(table)) {
-    throw new Error(`Tabel tidak dikenal: ${table}`);
-  }
-  return table as TableName;
-}
 
 export async function listTable<T = Record<string, unknown>>(table: string): Promise<T[]> {
   const res = await callSheets('tableList', { table: assertTable(table) });

@@ -6,34 +6,11 @@ import { getModuleConfig } from '@/config/modules';
 import { ModuleView } from '@/components/modules/module-view';
 import { TabelView } from '@/components/tabel/tabel-view';
 import { PENDUDUK_API_CONFIGURED, listTable } from '@/lib/sheets';
+import { GROUPED_MODULES, tableFor } from '@/lib/tables';
 
 interface ModulePageProps {
   params: Promise<{ role: string; module: string }>;
 }
-
-// ============================================================================
-// Pemetaan modul -> tabel Google Sheets.
-// Modul di sini TIDAK memakai data mock (store lokal), melainkan membaca/menulis
-// sheet melalui /api/penduduk. Slug -> nama tabel di TABLE_DEFS (Code.gs).
-// ============================================================================
-const SHEETS_MODULES: Record<string, Record<string, string>> = {
-  pemerintahan: {
-    pengurus: 'pengurus',
-    trantibum: 'kejadian',
-    'penduduk-sementara': 'pendudukSementara',
-    'perubahan-penduduk': 'perubahanPenduduk',
-  },
-  ekbang: {
-    infrastruktur: 'proyek',
-    'fasilitas-sarpras': 'fasilitas',
-  },
-};
-
-// Modul dengan tampilan berkelompok (bukan tabel datar).
-// Pengurus digabung jadi satu menu, dikelompokkan per RW.
-const GROUPED_MODULES: Record<string, { groupBy: string; groupLabel: string }> = {
-  pengurus: { groupBy: 'Wilayah', groupLabel: 'RW' },
-};
 
 export default async function ModulePage({ params }: ModulePageProps) {
   const { role, module: moduleSlug } = await params;
@@ -62,7 +39,7 @@ export default async function ModulePage({ params }: ModulePageProps) {
     notFound();
   }
 
-  const sheetsTable = SHEETS_MODULES[role]?.[moduleSlug];
+  const sheetsTable = tableFor(role, moduleSlug);
 
   if (sheetsTable) {
     let rows: Record<string, unknown>[] = [];
@@ -94,5 +71,6 @@ export default async function ModulePage({ params }: ModulePageProps) {
     );
   }
 
+  // Modul dengan alur persetujuan / disposisi masih memakai data lokal.
   return <ModuleView config={config} role={role} />;
 }
