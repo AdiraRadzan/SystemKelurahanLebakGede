@@ -40,11 +40,16 @@ export type PendudukRow = PendudukRecord;
 export type PengurusRow = PengurusRecord;
 
 // URL punya nilai bawaan di config/penduduk.ts (bukan rahasia).
-// PIN tetap wajib dari environment variable.
+// PIN bersifat OPSIONAL: bila kosong, backend dipakai dalam mode terbuka
+// (lihat REQUIRE_PIN di Code.gs).
 const API_URL = resolveApiUrl();
 const ADMIN_PIN = resolvePin();
 
-export const PENDUDUK_API_CONFIGURED = Boolean(API_URL && ADMIN_PIN);
+/** PIN dipakai hanya bila memang diisi. */
+const PIN_REQUIRED = Boolean(ADMIN_PIN);
+
+/** Konfigurasi siap selama URL backend tersedia. */
+export const PENDUDUK_API_CONFIGURED = Boolean(API_URL);
 
 type SheetsResponse = Record<string, unknown> & { ok?: boolean; error?: string };
 
@@ -54,9 +59,7 @@ type SheetsResponse = Record<string, unknown> & { ok?: boolean; error?: string }
 let cachedToken: string | null = null;
 
 function apiConfiguredError(): never {
-  throw new Error(
-    'PIN backend belum diset. Isi PENDUDUK_PIN di Environment Variables Vercel (versi online) atau di .env.local (versi lokal), lalu muat ulang.'
-  );
+  throw new Error('URL backend data penduduk tidak tersedia.');
 }
 
 async function callRaw(action: string, payload: Record<string, unknown>): Promise<SheetsResponse> {
@@ -104,6 +107,11 @@ export async function callSheets(
   action: string,
   payload: Record<string, unknown> = {}
 ): Promise<SheetsResponse> {
+  // Mode tanpa PIN: langsung panggil, tanpa proses login.
+  if (!PIN_REQUIRED) {
+    return callRaw(action, payload);
+  }
+
   await ensureToken();
 
   let res = await callRaw(action, payload);

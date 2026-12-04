@@ -5,8 +5,7 @@ import { PENDUDUK_DEFAULT_API_URL, resolveApiUrl, resolvePin } from '@/config/pe
 // ============================================================================
 // GET /api/penduduk/status
 // ============================================================================
-// Diagnosa konfigurasi backend. Hanya melaporkan ADA/TIDAK-nya sebuah nilai,
-// panjang karakter, dan nama host — TIDAK pernah mengirim PIN atau URL penuh.
+// Diagnosa konfigurasi backend. Tidak pernah mengirim PIN.
 
 export const dynamic = 'force-dynamic';
 
@@ -26,13 +25,8 @@ export async function GET() {
   }
 
   const problems: string[] = [];
-  if (!url) problems.push('URL backend tidak tersedia (nilai bawaan gagal dimuat).');
+  if (!url) problems.push('URL backend tidak tersedia.');
   else if (!endsWithExec) problems.push('URL backend harus diakhiri /exec.');
-  if (!pin) problems.push('PENDUDUK_PIN kosong atau tidak ada.');
-  else if (pin.length < 6) problems.push('PENDUDUK_PIN kurang dari 6 karakter.');
-  if ((process.env.PENDUDUK_PIN ?? '') !== pin) {
-    problems.push('Nilai PENDUDUK_PIN mengandung spasi di awal/akhir.');
-  }
 
   return NextResponse.json({
     configured: PENDUDUK_API_CONFIGURED,
@@ -44,26 +38,17 @@ export async function GET() {
       source: urlFromEnv ? 'environment' : 'bawaan kode (config/penduduk.ts)',
       defaultConfigured: Boolean(PENDUDUK_DEFAULT_API_URL),
     },
-    variable: {
-      PENDUDUK_PIN: {
-        present: Boolean(pin),
-        length: pin.length,
-        digitsOnly: /^\d+$/.test(pin),
-      },
-      PENDUDUK_API_URL: {
-        present: urlFromEnv,
-        note: urlFromEnv
-          ? 'diisi lewat environment variable'
-          : 'tidak perlu diisi; memakai URL bawaan di kode',
-      },
-      AUTH_SECRET: {
-        present: Boolean(process.env.AUTH_SECRET),
-      },
+    auth: {
+      mode: pin ? 'pin' : 'terbuka',
+      pinPresent: Boolean(pin),
+      note: pin
+        ? 'PIN diset: server login dulu sebelum mengakses data.'
+        : 'PIN tidak diset: backend dipakai tanpa login (REQUIRE_PIN = false di Code.gs).',
     },
     problems,
     hint:
       problems.length === 0
-        ? 'Konfigurasi lengkap. Jika masih gagal, PIN kemungkinan tidak cocok atau Web App belum di-deploy ulang di Apps Script.'
-        : 'Isi PENDUDUK_PIN di Vercel > Settings > Environment Variables (centang Production), lalu Redeploy.',
+        ? 'Konfigurasi lengkap. Tidak ada variabel yang perlu diisi.'
+        : 'Periksa URL backend di config/penduduk.ts.',
   });
 }

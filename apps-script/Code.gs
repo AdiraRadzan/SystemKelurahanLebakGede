@@ -46,6 +46,16 @@ const ADMIN_MAX_FAILED_ATTEMPTS = 5;
 const ADMIN_LOCKOUT_SEC = 300;     // 5 menit
 const SESSION_TTL_SEC   = 7200;    // 2 jam
 
+// ============================================================================
+// SAKLAR KEAMANAN
+// ============================================================================
+// false = Web App terbuka: siapa pun yang punya URL /exec bisa membaca DAN
+//         mengubah/menghapus data. Dipilih agar aplikasi tidak perlu PIN.
+// true  = kembali memakai PIN admin + token (disarankan bila data warga
+//         bersifat rahasia).
+// Setelah mengubah nilai ini: Deploy > Manage deployments > New version.
+const REQUIRE_PIN = false;
+
 // Header sheet Penduduk. Kolom "ID" & "DiperbaruiPada" dikelola otomatis
 // oleh backend — jangan diubah/dihapus manual dari Sheets.
 // Tambahan 3 kolom (v2) menyusul skema MASTER DATA PENDUDUK.xls:
@@ -243,6 +253,8 @@ function adminLogin_(pin) {
 }
 
 function checkAdmin_(token) {
+  // Bila REQUIRE_PIN = false, seluruh permintaan dianggap sah.
+  if (!REQUIRE_PIN) return true;
   if (!token) return false;
   return CacheService.getScriptCache().get('pdk_admintoken_' + token) === '1';
 }
